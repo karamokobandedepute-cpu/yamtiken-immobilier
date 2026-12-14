@@ -33,7 +33,8 @@ import {
   createEncaissementRapide,
   fetchStatistiquesMensuelles,
   fetchLeases,
-  fetchDroitsTerre
+  fetchDroitsTerre,
+  exportRecouvrementExcel
 } from '../utils/api'
 import { formatCurrency, formatDate, formatPhone, getModePaiementLabel } from '../utils/formatters'
 import toast from 'react-hot-toast'
@@ -921,7 +922,21 @@ const RecouvrementPage = () => {
             <h2 className="text-lg font-semibold" style={{ color: '#0D3B1F' }}>Statistiques mensuelles - {new Date().getFullYear()}</h2>
             <div className="flex gap-2">
               <button
-                onClick={() => window.open('/api/recouvrement/export-excel', '_blank')}
+                onClick={async () => {
+                  try {
+                    const res = await exportRecouvrementExcel()
+                    const url = window.URL.createObjectURL(new Blob([res.data]))
+                    const link = document.createElement('a')
+                    link.href = url
+                    link.setAttribute('download', `recouvrement-${new Date().toISOString().split('T')[0]}.csv`)
+                    document.body.appendChild(link)
+                    link.click()
+                    link.remove()
+                    window.URL.revokeObjectURL(url)
+                  } catch (e) {
+                    toast.error("Erreur lors de l'export")
+                  }
+                }}
                 className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
                 style={{ background: '#F3F4F6', color: '#374151' }}
               >
