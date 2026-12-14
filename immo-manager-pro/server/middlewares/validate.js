@@ -10,7 +10,7 @@ export const validateBody = (schema) => {
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {
-        const errors = error.errors.map(e => ({
+        const errors = error.issues.map(e => ({
           field: e.path.join('.'),
           message: e.message,
           code: e.code
@@ -34,7 +34,7 @@ export const validateQuery = (schema) => {
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {
-        const errors = error.errors.map(e => ({
+        const errors = error.issues.map(e => ({
           field: e.path.join('.'),
           message: e.message,
           code: e.code

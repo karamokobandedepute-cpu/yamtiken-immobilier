@@ -5,7 +5,7 @@ import { AuditProvider } from './contexts/AuditContext'
 import Layout from './components/Layout'
 import CommandPalette from './components/CommandPalette'
 import { GlobalHealthStatus, ServerOfflineModal } from './components/GlobalHealthStatus'
-import { AuthGuard, PublicRoute } from './components/AuthGuard'
+import { AuthGuard, PublicRoute, RoleGuard } from './components/AuthGuard'
 import { useRealtimeSync } from './hooks/useRealtimeSync'
 import { useClients } from './hooks/useClients'
 import PWAInstallPrompt from './components/PWAInstallPrompt'
@@ -130,16 +130,16 @@ function App() {
             }
           >
             <Route index element={<DashboardPage />} />
-            <Route path="clients" element={<ClientsPage />} />
-            <Route path="biens" element={<BiensPage />} />
-            <Route path="contrats" element={<ContratsPage />} />
-            <Route path="paiements" element={<PaiementsPage />} />
-            <Route path="secretariat" element={<SecretariatPage />} />
-            <Route path="recouvrement" element={<RecouvrementPage />} />
-            <Route path="commissions" element={<CommissionsPage />} />
-            <Route path="caisse" element={<CaissePage />} />
+            <Route path="clients" element={<RoleGuard roles={['ADMIN', 'SECRETAIRE']}><ClientsPage /></RoleGuard>} />
+            <Route path="biens" element={<RoleGuard roles={['ADMIN', 'SECRETAIRE']}><BiensPage /></RoleGuard>} />
+            <Route path="contrats" element={<RoleGuard roles={['ADMIN', 'SECRETAIRE', 'AGENT_RECOUVREMENT']}><ContratsPage /></RoleGuard>} />
+            <Route path="paiements" element={<RoleGuard roles={['ADMIN', 'AGENT_RECOUVREMENT']}><PaiementsPage /></RoleGuard>} />
+            <Route path="secretariat" element={<RoleGuard roles={['ADMIN', 'SECRETAIRE']}><SecretariatPage /></RoleGuard>} />
+            <Route path="recouvrement" element={<RoleGuard roles={['ADMIN', 'AGENT_RECOUVREMENT']}><RecouvrementPage /></RoleGuard>} />
+            <Route path="commissions" element={<RoleGuard roles={['ADMIN']}><CommissionsPage /></RoleGuard>} />
+            <Route path="caisse" element={<RoleGuard roles={['ADMIN', 'SECRETAIRE']}><CaissePage /></RoleGuard>} />
             <Route path="utilisateurs" element={<Navigate to="/admin" replace />} />
-            <Route path="admin" element={<AdminPage />} />
+            <Route path="admin" element={<RoleGuard roles={['ADMIN']}><AdminPage /></RoleGuard>} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="corbeille" element={<CorbeillePage />} />
             <Route path="portes/:batimentId" element={<PortesPage />} />

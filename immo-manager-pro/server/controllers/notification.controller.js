@@ -9,7 +9,7 @@ export const getMyNotifications = async (req, res) => {
     const where = { userId: req.user.id };
     
     if (lue !== undefined) {
-      where.lue = lue === 'true';
+      where.estLue = lue === 'true';
     }
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -44,7 +44,7 @@ export const getUnreadCount = async (req, res) => {
     const count = await prisma.notification.count({
       where: { 
         userId: req.user.id,
-        lue: false
+        estLue: false
       }
     });
 
@@ -73,7 +73,7 @@ export const markAsRead = async (req, res) => {
 
     const updated = await prisma.notification.update({
       where: { id: parseInt(id) },
-      data: { lue: true }
+      data: { estLue: true }
     });
 
     res.json({ message: 'Notification marquée comme lue', notification: updated });
@@ -88,9 +88,9 @@ export const markAllAsRead = async (req, res) => {
     const result = await prisma.notification.updateMany({
       where: { 
         userId: req.user.id,
-        lue: false
+        estLue: false
       },
-      data: { lue: true }
+      data: { estLue: true }
     });
 
     res.json({ 

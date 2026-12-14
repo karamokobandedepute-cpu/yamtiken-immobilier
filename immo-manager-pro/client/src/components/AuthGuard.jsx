@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
-import { Loader2 } from 'lucide-react'
+import { Loader2, ShieldAlert } from 'lucide-react'
+import toast from 'react-hot-toast'
 import axios from 'axios'
 
 /**
@@ -78,6 +79,40 @@ export function AuthGuard({ children }) {
   }
 
   // Si on arrive ici, l'utilisateur est authentifié
+  return children
+}
+
+/**
+ * RoleGuard - Restreint l'accès d'une route à certains rôles
+ * À utiliser À L'INTÉRIEUR d'un AuthGuard (utilisateur déjà authentifié).
+ * SUPER_ADMIN a toujours accès. Redirige vers le tableau de bord si rôle non autorisé.
+ */
+export function RoleGuard({ roles, children }) {
+  const navigate = useNavigate()
+  const { user } = useAuthStore()
+  const role = user?.role
+  const allowed = !roles || roles.length === 0 || role === 'SUPER_ADMIN' || roles.includes(role)
+
+  useEffect(() => {
+    if (user && !allowed) {
+      toast.error("Accès refusé : permissions insuffisantes")
+      const t = setTimeout(() => navigate('/', { replace: true }), 1200)
+      return () => clearTimeout(t)
+    }
+  }, [user, allowed, navigate])
+
+  if (!allowed) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="text-center">
+          <ShieldAlert className="w-10 h-10 mx-auto mb-3 text-red-500" />
+          <p className="text-gray-700 font-medium">Accès refusé</p>
+          <p className="text-sm text-gray-500">Vous n'avez pas les permissions nécessaires.</p>
+        </div>
+      </div>
+    )
+  }
+
   return children
 }
 
