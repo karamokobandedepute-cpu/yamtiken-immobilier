@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 import fs from 'fs';
 import path from 'path';
-
-const prisma = new PrismaClient();
 
 // Configuration du dossier de sauvegarde : un dossier "sauvegardes" dans le projet immo-manager-pro
 const getBackupDir = () => {

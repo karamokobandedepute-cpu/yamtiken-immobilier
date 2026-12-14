@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+ï»¿import { useEffect, useState, useRef } from 'react'
 import { Plus, Search, Edit2, Trash2, CheckCircle, Clock, X, User, Phone, Mail, Calendar, MessageSquare, Building, FileText, Bell, AlertTriangle, TrendingUp, Check, Download, Printer } from 'lucide-react'
 import { fetchVisites, fetchRelances, createVisite, updateVisite, deleteVisite, traiterRelance, fetchAlertesDashboard, fetchAlertes, marquerAlerteLue, traiterAlerte, fetchBuildings, fetchBiens, invalidateCacheFor } from '../utils/api'
 import { formatDate, formatDateTime, getMotifVisiteLabel, getMotifVisiteBadgeStyle, getStatutRelanceLabel, getStatutRelanceBadgeStyle, getTypeAlerteLabel, getTypeAlerteBadgeStyle } from '../utils/formatters'
@@ -851,9 +851,9 @@ const SecretariatPage = () => {
           >
             <Bell size={18} />
             Alertes Automatiques
-            {alertesStats?.nonLues > 0 && (
+            {(alertesStats?.totalNonLues || alertesStats?.nonLues || 0) > 0 && (
               <span className="ml-2 px-2 py-0.5 rounded-full text-xs bg-red-500 text-white animate-pulse">
-                {alertesStats.nonLues}
+                {alertesStats.totalNonLues ?? alertesStats.nonLues ?? 0}
               </span>
             )}
           </button>
@@ -1930,7 +1930,7 @@ const AlertesTab = ({ alertesStats, alertesList = [], loading, onRefresh, onMarq
       {/* Liste des alertes */}
       <div className="mt-8 bg-white rounded-lg shadow overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-medium text-gray-900">Détails des alertes non lues</h3>
+          <h3 className="text-lg font-medium text-gray-900">Dï¿½tails des alertes non lues</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -1957,7 +1957,7 @@ const AlertesTab = ({ alertesStats, alertesList = [], loading, onRefresh, onMarq
               )) : (
                 <tr>
                   <td colSpan="3" className="px-6 py-8 text-center text-sm text-gray-500">
-                    Aucune alerte à afficher. Tout est à jour !
+                    Aucune alerte ï¿½ afficher. Tout est ï¿½ jour !
                   </td>
                 </tr>
               )}

@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma.js';
 
 export const runIntelligenceEngine = async () => {
   console.log("🧠 [Intelligence Engine] Démarrage de l'analyse financière et stratégique...");

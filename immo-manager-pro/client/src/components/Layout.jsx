@@ -148,7 +148,7 @@ const Layout = () => {
       { path: '/recouvrement', label: 'Recouvrement', icon: DollarSign, roles: ['SUPER_ADMIN', 'ADMIN', 'AGENT_RECOUVREMENT'] },
       { path: '/caisse', label: 'Caisse', icon: Banknote, roles: ['SUPER_ADMIN', 'ADMIN', 'SECRETAIRE'] },
       { path: '/commissions', label: 'Commissions', icon: HandCoins, roles: ['SUPER_ADMIN', 'ADMIN'] },
-      { path: '/admin', label: 'Administration', icon: Shield, roles: ['SUPER_ADMIN'] }
+      { path: '/admin', label: 'Administration', icon: Shield, roles: ['SUPER_ADMIN', 'ADMIN'] }
     ]
 
     return allMenus.filter(item => item.roles.includes(user?.role))

@@ -1,8 +1,6 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 import { verifyToken } from '../middlewares/auth.middleware.js';
-
-const prisma = new PrismaClient();
 const router = express.Router();
 
 // 1. Lister les etats des lieux
