@@ -1,5 +1,6 @@
 import express from 'express';
 import prisma from '../lib/prisma.js';
+import { verifyToken, isAdmin } from '../middlewares/auth.middleware.js';
 const router = express.Router();
 
 // Mock OCR
@@ -34,8 +35,8 @@ router.get('/scoring/:clientId', async (req, res) => {
   res.json({ scoreRisque, niveauRisque, recommandations: "Surveiller les paiements." });
 });
 
-// ROUTE TEMPORAIRE POUR NETTOYER LA BASE DE DONNÉES EN PRODUCTION
-router.get('/fix-db', async (req, res) => {
+// ROUTE DE NETTOYAGE DE LA BASE (protégée : admin uniquement)
+router.get('/fix-db', verifyToken, isAdmin, async (req, res) => {
   try {
     const models = ['payment', 'lease', 'unite', 'building', 'client', 'facture', 'paiement', 'visite', 'commission', 'bien', 'referrer', 'user', 'alerte', 'notification', 'document', 'relance', 'auditLog', 'depense', 'contrat'];
     let total = 0;

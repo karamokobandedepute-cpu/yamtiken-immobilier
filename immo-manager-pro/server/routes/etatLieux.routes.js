@@ -7,7 +7,7 @@ const router = express.Router();
 router.get('/', verifyToken, async (req, res) => {
   try {
     const etats = await prisma.etatLieux.findMany({
-      include: { lease: { include: { client: true, bien: true } } },
+      include: { lease: { include: { client: true, building: true } } },
       orderBy: { date: 'desc' }
     });
     res.json(etats);

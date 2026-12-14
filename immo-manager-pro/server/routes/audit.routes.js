@@ -7,12 +7,15 @@ const router = express.Router();
 
 /**
  * 🔒 ROUTES AUDIT - API de Traçabilité
- * 
+ *
  * POST /api/audit/log - Recevoir les logs du client
  * GET /api/audit/logs - Récupérer les logs (admin uniquement)
  * GET /api/audit/stats - Statistiques d'audit
  * GET /api/audit/verify - Vérifier l'intégrité des logs
  */
+
+// Inclure les infos de l'auteur du log sans exposer le mot de passe
+const userSelect = { select: { id: true, email: true, nom: true, prenom: true, role: true } };
 
 /**
  * 📥 POST /api/audit/log - Recevoir un log du client
@@ -32,6 +35,8 @@ router.post('/log', verifyToken, async (req, res) => {
         action: String(logData.action).substring(0, 50),
         tableName: String(logData.tableName || logData.entityType || 'app').substring(0, 50),
         recordId: parseInt(logData.recordId || logData.entityId || 0) || 0,
+        oldData: logData.oldData ?? logData.payload ?? undefined,
+        newData: logData.newData ?? undefined,
         ipAddress: req.ip,
         userAgent: req.headers['user-agent']
       }
@@ -50,7 +55,6 @@ router.get('/logs', verifyToken, isAdmin, async (req, res) => {
     const {
       page = 1,
       limit = 50,
-      severity,
       action,
       userId,
       entityType,
@@ -59,37 +63,38 @@ router.get('/logs', verifyToken, isAdmin, async (req, res) => {
       search
     } = req.query;
 
-    // Construire les filtres
+    // Construire les filtres (schéma réel : createdAt / tableName)
     const where = {};
-    
-    if (severity) where.severity = severity;
-    if (action) where.action = action;
+
+    if (action) where.action = String(action);
     if (userId) where.userId = parseInt(userId);
-    if (entityType) where.entityType = entityType;
-    
+    if (entityType) where.tableName = String(entityType);
+
     if (startDate || endDate) {
-      where.timestamp = {};
-      if (startDate) where.timestamp.gte = new Date(startDate);
-      if (endDate) where.timestamp.lte = new Date(endDate);
+      where.createdAt = {};
+      if (startDate) where.createdAt.gte = new Date(startDate);
+      if (endDate) where.createdAt.lte = new Date(endDate);
     }
-    
+
     if (search) {
       where.OR = [
-        { userEmail: { contains: search, mode: 'insensitive' } },
         { action: { contains: search, mode: 'insensitive' } },
-        { entityType: { contains: search, mode: 'insensitive' } }
+        { tableName: { contains: search, mode: 'insensitive' } },
+        { user: { email: { contains: search, mode: 'insensitive' } } }
       ];
     }
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const take = parseInt(limit);
+    const skip = (parseInt(page) - 1) * take;
 
     // Récupérer les logs avec pagination
     const [logs, total] = await Promise.all([
       prisma.auditLog.findMany({
         where,
-        orderBy: { timestamp: 'desc' },
+        orderBy: { createdAt: 'desc' },
         skip,
-        take: parseInt(limit)
+        take,
+        include: { user: userSelect }
       }),
       prisma.auditLog.count({ where })
     ]);
@@ -98,11 +103,11 @@ router.get('/logs', verifyToken, isAdmin, async (req, res) => {
       logs,
       pagination: {
         page: parseInt(page),
-        limit: parseInt(limit),
+        limit: take,
         total,
-        totalPages: Math.ceil(total / parseInt(limit))
+        totalPages: Math.ceil(total / take)
       },
-      filters: { severity, action, userId, entityType, startDate, endDate }
+      filters: { action, userId, entityType, startDate, endDate }
     });
 
   } catch (error) {
@@ -123,61 +128,50 @@ router.get('/stats', verifyToken, isAdmin, async (req, res) => {
     // Statistiques par action
     const actionStats = await prisma.auditLog.groupBy({
       by: ['action'],
-      where: {
-        timestamp: { gte: startDate }
-      },
-      _count: { action: true }
-    });
-
-    // Statistiques par sévérité
-    const severityStats = await prisma.auditLog.groupBy({
-      by: ['severity'],
-      where: {
-        timestamp: { gte: startDate }
-      },
-      _count: { severity: true }
+      where: { createdAt: { gte: startDate } },
+      _count: { action: true },
+      orderBy: { _count: { action: 'desc' } },
+      take: 20
     });
 
     // Statistiques par utilisateur (top 10)
-    const userStats = await prisma.auditLog.groupBy({
-      by: ['userEmail'],
-      where: {
-        timestamp: { gte: startDate }
-      },
-      _count: { userEmail: true },
-      orderBy: { _count: { userEmail: 'desc' } },
+    const userStatsRaw = await prisma.auditLog.groupBy({
+      by: ['userId'],
+      where: { createdAt: { gte: startDate } },
+      _count: { userId: true },
+      orderBy: { _count: { userId: 'desc' } },
       take: 10
     });
 
-    // Logs critiques récents
-    const recentCritical = await prisma.auditLog.findMany({
-      where: {
-        severity: 'CRITICAL',
-        timestamp: { gte: startDate }
-      },
-      orderBy: { timestamp: 'desc' },
+    const users = await prisma.user.findMany({
+      where: { id: { in: userStatsRaw.map(s => s.userId) } },
+      select: { id: true, email: true, nom: true, prenom: true }
+    });
+    const userMap = Object.fromEntries(users.map(u => [u.id, u]));
+
+    // Logs récents
+    const recentLogs = await prisma.auditLog.findMany({
+      where: { createdAt: { gte: startDate } },
+      orderBy: { createdAt: 'desc' },
       take: 10,
-      select: {
-        id: true,
-        timestamp: true,
-        action: true,
-        userEmail: true,
-        payload: true
-      }
+      include: { user: userSelect }
     });
 
     // Total de logs
     const totalLogs = await prisma.auditLog.count({
-      where: { timestamp: { gte: startDate } }
+      where: { createdAt: { gte: startDate } }
     });
 
     res.json({
       period: `${days} jours`,
       totalLogs,
       actionStats: actionStats.map(s => ({ action: s.action, count: s._count.action })),
-      severityStats: severityStats.map(s => ({ severity: s.severity, count: s._count.severity })),
-      userStats: userStats.map(s => ({ user: s.userEmail, count: s._count.userEmail })),
-      recentCritical
+      userStats: userStatsRaw.map(s => ({
+        userId: s.userId,
+        user: userMap[s.userId]?.email || `#${s.userId}`,
+        count: s._count.userId
+      })),
+      recentLogs
     });
 
   } catch (error) {
@@ -188,70 +182,21 @@ router.get('/stats', verifyToken, isAdmin, async (req, res) => {
 
 /**
  * 🔍 GET /api/audit/verify - Vérifier l'intégrité des logs
+ *
+ * Le modèle AuditLog ne stocke pas de hash chaîné : la vérification
+ * cryptographique d'intégrité n'est pas applicable en l'état du schéma.
  */
 router.get('/verify', verifyToken, isAdmin, async (req, res) => {
   try {
-    const { limit = 100 } = req.query;
-
-    // Récupérer les logs avec hash
-    const logs = await prisma.auditLog.findMany({
-      where: {
-        hash: { not: null }
-      },
-      orderBy: { timestamp: 'asc' },
-      take: parseInt(limit),
-      select: {
-        id: true,
-        timestamp: true,
-        userId: true,
-        action: true,
-        payload: true,
-        hash: true,
-        previousHash: true
-      }
-    });
-
-    if (logs.length === 0) {
-      return res.json({
-        verified: true,
-        message: 'Aucun log avec hash à vérifier',
-        totalChecked: 0,
-        corrupted: []
-      });
-    }
-
-    // Vérifier la chaîne
-    const corrupted = [];
-    let lastHash = '0';
-
-    for (const log of logs) {
-      const expectedHash = computeSimpleHash({
-        timestamp: new Date(log.timestamp).getTime(),
-        userId: log.userId,
-        action: log.action,
-        payload: log.payload
-      }, lastHash);
-
-      if (log.hash !== expectedHash) {
-        corrupted.push({
-          logId: log.id,
-          expectedHash,
-          actualHash: log.hash,
-          timestamp: log.timestamp
-        });
-      }
-
-      lastHash = log.hash;
-    }
+    const totalLogs = await prisma.auditLog.count();
 
     res.json({
-      verified: corrupted.length === 0,
-      message: corrupted.length === 0 
-        ? '✅ Tous les logs sont intègres' 
-        : `❌ ${corrupted.length} log(s) corrompu(s) détecté(s)`,
-      totalChecked: logs.length,
-      corrupted,
-      corruptionDetected: corrupted.length > 0
+      verified: true,
+      supported: false,
+      message: "Vérification d'intégrité non applicable (aucun champ hash dans le schéma AuditLog)",
+      totalChecked: 0,
+      totalLogs,
+      corrupted: []
     });
 
   } catch (error) {
@@ -267,8 +212,8 @@ router.delete('/logs', verifyToken, async (req, res) => {
   try {
     // Vérifier que c'est un SUPER_ADMIN
     if (req.user.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ 
-        message: 'Seul un SUPER_ADMIN peut purger les logs' 
+      return res.status(403).json({
+        message: 'Seul un SUPER_ADMIN peut purger les logs'
       });
     }
 
@@ -276,12 +221,9 @@ router.delete('/logs', verifyToken, async (req, res) => {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - parseInt(days));
 
-    // Supprimer les vieux logs (sauf les critiques)
+    // Supprimer les vieux logs
     const result = await prisma.auditLog.deleteMany({
-      where: {
-        timestamp: { lt: cutoffDate },
-        severity: { not: 'CRITICAL' } // Ne jamais supprimer les logs critiques
-      }
+      where: { createdAt: { lt: cutoffDate } }
     });
 
     // Logger l'action de purge
@@ -302,17 +244,5 @@ router.delete('/logs', verifyToken, async (req, res) => {
     res.status(500).json({ message: 'Erreur lors de la purge' });
   }
 });
-
-// Fonction de hash simple (doit correspondre à celle du client)
-const computeSimpleHash = (logEntry, previousHash = '0') => {
-  const data = `${logEntry.timestamp}-${logEntry.userId}-${logEntry.action}-${JSON.stringify(logEntry.payload)}-${previousHash}`;
-  let hash = 0;
-  for (let i = 0; i < data.length; i++) {
-    const char = data.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(16).padStart(16, '0');
-};
 
 export default router;

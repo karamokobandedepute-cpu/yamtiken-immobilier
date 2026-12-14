@@ -188,7 +188,7 @@ app.all('/health', healthCheckHandler);
 app.all('/api/health', healthCheckHandler);
 
 // Réécriture automatique si /api/ est omis par le frontend (compatibilité totale)
-const API_SEGMENTS = ['auth', 'dashboard', 'users', 'clients', 'biens', 'contrats', 'visites', 'documents', 'notifications', 'buildings', 'referrers', 'leases', 'payments', 'alertes', 'recouvrement', 'commissions', 'admin', 'export', 'audit', 'caisse'];
+const API_SEGMENTS = ['auth', 'dashboard', 'users', 'clients', 'biens', 'contrats', 'visites', 'documents', 'notifications', 'buildings', 'referrers', 'leases', 'payments', 'alertes', 'recouvrement', 'commissions', 'admin', 'export', 'audit', 'caisse', 'etats-lieux', 'ia', 'upload', 'extranet'];
 app.use((req, res, next) => {
   if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/health')) {
     const firstSegment = req.url.split('/')[1]?.split('?')[0];
